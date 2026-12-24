@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Usage: prepare-feeds.sh <friendlywrt_workspace_dir> [skip_feeds_update]
-# Example: ./scripts/prepare-feeds.sh /root/friendly-wrt/rk3328 false
+# Example: ./scripts/prepare-feeds.sh /path/to/rk3328 false
 
 WORKSPACE="${1:?Usage: $0 <workspace_dir> [skip_feeds_update]}"
 SKIP_UPDATE="${2:-false}"
@@ -12,8 +12,17 @@ FEEDS_CONF="${FW_DIR}/feeds.conf.default"
 
 if [[ ! -d "${FW_DIR}" ]]; then
   echo "ERROR: FriendlyWRT directory not found: ${FW_DIR}" >&2
-  echo "Please sync source code first (see README.md)." >&2
   exit 1
+fi
+
+if [[ ! -f "${FEEDS_CONF}" ]]; then
+  echo "ERROR: feeds.conf.default not found: ${FEEDS_CONF}" >&2
+  exit 1
+fi
+
+# Ensure trailing newline before appending
+if [[ -s "${FEEDS_CONF}" ]] && [[ "$(tail -c1 "${FEEDS_CONF}" | wc -l)" -eq 0 ]]; then
+  printf '\n' >> "${FEEDS_CONF}"
 fi
 
 ensure_feed() {
@@ -22,7 +31,7 @@ ensure_feed() {
   if grep -qE "^src-git[[:space:]]+${name}[[:space:]]+" "${FEEDS_CONF}"; then
     echo "[feeds] '${name}' already present in feeds.conf.default"
   else
-    echo "src-git ${name} ${url}" >> "${FEEDS_CONF}"
+    printf 'src-git %s %s\n' "${name}" "${url}" >> "${FEEDS_CONF}"
     echo "[feeds] Added '${name}' -> ${url}"
   fi
 }
@@ -35,7 +44,7 @@ ensure_feed "passwall_luci" "https://github.com/Openwrt-Passwall/openwrt-passwal
 ensure_feed "bandix" "https://github.com/timsaya/openwrt-bandix.git;main"
 ensure_feed "bandix_luci" "https://github.com/timsaya/luci-app-bandix.git;main"
 
-# 3. nft-fullcone kernel module (not bundled in FriendlyWRT 25.12 mainline)
+# 3. nft-fullcone kernel module (device/common/nft-fullcone only ships etc/ configs)
 FULLCONE_DIR="${FW_DIR}/package/kernel/nft-fullcone"
 if [[ -d "${FULLCONE_DIR}/.git" ]]; then
   if [[ "${SKIP_UPDATE}" != "true" ]]; then

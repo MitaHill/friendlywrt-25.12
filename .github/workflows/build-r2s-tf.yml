@@ -1,0 +1,95 @@
+name: build-r2s-tf
+
+on:
+  workflow_dispatch:
+    inputs:
+      skip_feeds_update:
+        description: "Skip feeds update"
+        required: false
+        type: boolean
+        default: false
+      clean_build:
+        description: "Run cleanall before build"
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  build-r2s-tf:
+    runs-on: ubuntu-22.04
+    env:
+      MANIFEST_URL: ${{ vars.FRIENDLYWRT_MANIFEST_URL || 'https://github.com/friendlyarm/friendlywrt_manifests' }}
+      MANIFEST_BRANCH: master-v25.12
+      MANIFEST_XML: rk3328.xml
+      SOC: rk3328
+      DEVICE_MK: nanopi_r2s.mk
+      IMAGE_TARGET: sd-img
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          echo "=== Disk before cleanup ==="
+          df -h
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          docker image prune --all --force || true
+          echo "=== Disk after cleanup ==="
+          df -h
+
+      - name: Install build dependencies
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential bzip2 ca-certificates cpio curl \
+            device-tree-compiler dosfstools e2fsprogs file flex gawk \
+            gettext git jq libelf-dev libncurses-dev libssl-dev lz4 \
+            parted pkg-config python3 python3-pyelftools python3-setuptools \
+            rsync subversion sudo swig time u-boot-tools unzip uuid-runtime \
+            wget xsltproc xz-utils zlib1g-dev zstd
+
+      - name: Sync FriendlyWRT 25.12 source (${{ env.SOC }})
+        run: |
+          git config --global user.name "github-actions"
+          git config --global user.email "actions@github.com"
+          git config --global color.ui false
+          REPO_DIR="${GITHUB_WORKSPACE}/repo-tool"
+          WORKDIR="${GITHUB_WORKSPACE}/src/${SOC}"
+          mkdir -p "${WORKDIR}"
+          if [ ! -x "${REPO_DIR}/repo" ]; then
+            rm -rf "${REPO_DIR}"
+            git clone --depth 1 https://github.com/friendlyarm/repo "${REPO_DIR}"
+          fi
+          cd "${WORKDIR}"
+          "${REPO_DIR}/repo" init \
+            --depth=1 \
+            -u "${MANIFEST_URL}" \
+            -b "${MANIFEST_BRANCH}" \
+            -m "${MANIFEST_XML}" \
+            --repo-url=https://github.com/friendlyarm/repo \
+            --no-clone-bundle
+          "${REPO_DIR}/repo" sync -c --no-clone-bundle --depth=1 -j"$(nproc)"
+
+      - name: Prepare feeds and nft-fullcone
+        run: |
+          chmod +x scripts/*.sh
+          ./scripts/prepare-feeds.sh "${GITHUB_WORKSPACE}/src/${SOC}" "${{ inputs.skip_feeds_update || false }}"
+
+      - name: Apply and verify kmod & plugin config
+        run: |
+          ./scripts/apply-config.sh "${GITHUB_WORKSPACE}/src/${SOC}" "${DEVICE_MK}"
+
+      - name: Build R2S TF image
+        run: |
+          ./scripts/build-target.sh "${GITHUB_WORKSPACE}/src/${SOC}" "${DEVICE_MK}" "${IMAGE_TARGET}" "${{ inputs.clean_build || false }}"
+
+      - name: Upload image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: friendlywrt-25.12-r2s-tf
+          path: |
+            src/${{ env.SOC }}/out/*.img.gz
+            src/${{ env.SOC }}/out/*.img
+          if-no-files-found: error
+          retention-days: 7
