@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Usage: apply-config.sh <workspace_dir> <device_mk>
+# Example: ./scripts/apply-config.sh /root/friendly-wrt/rk3328 nanopi_r2s.mk
+
+WORKSPACE="${1:?Usage: $0 <workspace_dir> <device_mk>}"
+DEVICE_MK="${2:?Usage: $0 <workspace_dir> <device_mk>}"
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+FRAGMENT="${REPO_ROOT}/configs/common-plugins-kmods.config"
+FW_DIR="${WORKSPACE}/friendlywrt"
+
+# Resolve target defconfig referenced by device .mk
+MK_FILE="$(find "${WORKSPACE}/device/friendlyelec" -maxdepth 3 -name "${DEVICE_MK}" -print -quit || true)"
+if [[ -z "${MK_FILE}" ]]; then
+  echo "ERROR: Device mk not found: ${DEVICE_MK} under ${WORKSPACE}/device/friendlyelec" >&2
+  exit 1
+fi
+
+CONFIG_NAME="$(grep -E '^FRIENDLYWRT_CONFIG=' "${MK_FILE}" | head -n1 | cut -d= -f2- | tr -d '\"'\'' ' || true)"
+if [[ -z "${CONFIG_NAME}" ]]; then
+  CONFIG_NAME="$(grep -E '^TARGET_FRIENDLYWRT_CONFIG=' "${MK_FILE}" | head -n1 | cut -d= -f2- | tr -d '\"'\'' ' || true)"
+fi
+
+if [[ -n "${CONFIG_NAME}" && -d "${WORKSPACE}/configs/${CONFIG_NAME}" ]]; then
+  echo "[config] Base config directory: ${WORKSPACE}/configs/${CONFIG_NAME}"
+  : > "${FW_DIR}/.config"
+  for cfg_part in "${WORKSPACE}/configs/${CONFIG_NAME}"/*; do
+    if [[ -f "${cfg_part}" ]]; then
+      echo "  + $(basename "${cfg_part}")"
+      cat "${cfg_part}" >> "${FW_DIR}/.config"
+    fi
+  done
+elif [[ -n "${CONFIG_NAME}" && -f "${WORKSPACE}/configs/${CONFIG_NAME}" ]]; then
+  echo "[config] Base config file: ${WORKSPACE}/configs/${CONFIG_NAME}"
+  cp -f "${WORKSPACE}/configs/${CONFIG_NAME}" "${FW_DIR}/.config"
+elif [[ -d "${WORKSPACE}/configs/rockchip" ]]; then
+  echo "[config] Base config directory (fallback): ${WORKSPACE}/configs/rockchip"
+  : > "${FW_DIR}/.config"
+  for cfg_part in "${WORKSPACE}/configs/rockchip"/*; do
+    if [[ -f "${cfg_part}" ]]; then
+      echo "  + $(basename "${cfg_part}")"
+      cat "${cfg_part}" >> "${FW_DIR}/.config"
+    fi
+  done
+else
+  echo "[config] WARNING: No explicit base config found for ${DEVICE_MK}; using existing .config if present."
+  touch "${FW_DIR}/.config"
+fi
+
+echo "[config] Merging ${FRAGMENT}..."
+# Remove any previous lines for keys defined in our fragment before appending
+while IFS= read -r line; do
+  if [[ "${line}" =~ ^(CONFIG_[A-Za-z0-9_]+)= ]]; then
+    key="${BASH_REMATCH[1]}"
+    sed -i "/^${key}=/d;/^# ${key} is not set$/d" "${FW_DIR}/.config"
+  elif [[ "${line}" =~ ^#\ (CONFIG_[A-Za-z0-9_]+)\ is\ not\ set$ ]]; then
+    key="${BASH_REMATCH[1]}"
+    sed -i "/^${key}=/d;/^# ${key} is not set$/d" "${FW_DIR}/.config"
+  fi
+done < "${FRAGMENT}"
+
+{
+  echo ""
+  echo "# --- merged from friendlywrt-25.12 ---"
+  cat "${FRAGMENT}"
+} >> "${FW_DIR}/.config"
+
+cd "${FW_DIR}"
+export FORCE_UNSAFE_CONFIGURE=1
+echo "[config] Running make defconfig..."
+make defconfig
+
+echo "[config] Verifying required kmods and plugins..."
+REQUIRED_KEYS=(
+  "CONFIG_PACKAGE_kmod-nft-tproxy"
+  "CONFIG_PACKAGE_kmod-nft-socket"
+  "CONFIG_PACKAGE_kmod-nft-nat"
+  "CONFIG_PACKAGE_kmod-nf-reject"
+  "CONFIG_PACKAGE_kmod-nf-reject6"
+  "CONFIG_PACKAGE_kmod-inet-diag"
+  "CONFIG_PACKAGE_kmod-netlink-diag"
+  "CONFIG_PACKAGE_kmod-tun"
+  "CONFIG_PACKAGE_kmod-dummy"
+  "CONFIG_PACKAGE_kmod-nft-fullcone"
+  "CONFIG_PACKAGE_luci-app-passwall"
+  "CONFIG_PACKAGE_bandix"
+  "CONFIG_PACKAGE_luci-app-bandix"
+  "CONFIG_PACKAGE_luci-app-upnp"
+)
+
+FAILED=0
+for key in "${REQUIRED_KEYS[@]}"; do
+  if grep -qE "^${key}=y$" .config; then
+    echo "  [OK] ${key}=y"
+  else
+    status="$(grep -E "^(# )?${key}(=| is not set)" .config || echo "MISSING")"
+    echo "  [FAIL] ${key} -> ${status}" >&2
+    FAILED=1
+  fi
+done
+
+# Sanity check: ensure legacy iptables transparent proxy is not enabled
+for forbidden in "CONFIG_PACKAGE_luci-app-passwall_Iptables_Transparent_Proxy" "CONFIG_PACKAGE_kmod-ipt-tproxy"; do
+  if grep -qE "^${forbidden}=y$" .config; then
+    echo "  [FAIL] Legacy iptables option unexpectedly enabled: ${forbidden}=y" >&2
+    FAILED=1
+  else
+    echo "  [OK] ${forbidden} disabled"
+  fi
+done
+
+# Informational check for Bandix eBPF kernel config options
+if [[ -f "${WORKSPACE}/kernel/.config" ]]; then
+  echo "[config] Checking kernel BPF options (informational for Bandix):"
+  for kopt in CONFIG_BPF_SYSCALL CONFIG_NET_CLS_BPF CONFIG_NET_SCH_INGRESS; do
+    val="$(grep -E "^(# )?${kopt}(=| is not set)" "${WORKSPACE}/kernel/.config" || echo "not found")"
+    echo "  [kernel] ${val}"
+  done
+fi
+
+if [[ "${FAILED}" -ne 0 ]]; then
+  echo "ERROR: Config verification failed. Review messages above." >&2
+  exit 1
+fi
+
+echo "[config] All required kmods and plugins verified."
