@@ -69,7 +69,7 @@ jobs:
             -m "${MANIFEST_XML}" \
             --repo-url=https://github.com/friendlyarm/repo \
             --no-clone-bundle
-          "${REPO_DIR}/repo" sync -c --no-clone-bundle --depth=1 -j"$(nproc)"
+          "${REPO_DIR}/repo" sync -c --no-clone-bundle -j"$(nproc)"
 
       - name: Prepare feeds and nft-fullcone
         run: |
