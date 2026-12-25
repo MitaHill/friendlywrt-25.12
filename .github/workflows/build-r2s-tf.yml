@@ -76,6 +76,12 @@ jobs:
           chmod +x scripts/*.sh
           ./scripts/prepare-feeds.sh "${GITHUB_WORKSPACE}/src/${SOC}" "${{ inputs.skip_feeds_update || false }}"
 
+      - name: Prepare prebuilt releases (v2ray-plugin, mihomo, Zashboard, Bandix GeoIP)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          ./scripts/prepare-prebuilts.sh "${GITHUB_WORKSPACE}/src/${SOC}"
+
       - name: Apply and verify kmod & plugin config
         run: |
           ./scripts/apply-config.sh "${GITHUB_WORKSPACE}/src/${SOC}" "${DEVICE_MK}"

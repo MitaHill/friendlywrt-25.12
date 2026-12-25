@@ -40,11 +40,14 @@ ensure_feed() {
 ensure_feed "passwall_packages" "https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git;main"
 ensure_feed "passwall_luci" "https://github.com/Openwrt-Passwall/openwrt-passwall.git;main"
 
-# 2. Bandix feeds (latest)
+# 2. Nikki feed (latest)
+ensure_feed "nikki" "https://github.com/nikkinikki-org/OpenWrt-nikki.git;main"
+
+# 3. Bandix feeds (latest)
 ensure_feed "bandix" "https://github.com/timsaya/openwrt-bandix.git;main"
 ensure_feed "bandix_luci" "https://github.com/timsaya/luci-app-bandix.git;main"
 
-# 3. nft-fullcone kernel module (device/common/nft-fullcone only ships etc/ configs)
+# 4. nft-fullcone kernel module (device/common/nft-fullcone only ships etc/ configs)
 FULLCONE_DIR="${FW_DIR}/package/kernel/nft-fullcone"
 if [[ -d "${FULLCONE_DIR}/.git" ]]; then
   if [[ "${SKIP_UPDATE}" != "true" ]]; then
@@ -72,6 +75,7 @@ echo "[feeds] Installing required feeds..."
 ./scripts/feeds install -a -p luci
 ./scripts/feeds install -a -p passwall_packages
 ./scripts/feeds install -a -p passwall_luci
+./scripts/feeds install -a -p nikki
 ./scripts/feeds install -a -p bandix
 ./scripts/feeds install -a -p bandix_luci
 ./scripts/feeds install -a
