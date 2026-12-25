@@ -20,7 +20,7 @@
 - **PassWall**：`luci-app-passwall`（Nftables 透明代理）、`chinadns-ng`、`smartdns`（仅保留核心组件，移除 `luci-app-smartdns`）、`Sing-Box`、`Xray`、`Hysteria`（Hysteria2）、`Geoview`、`v2ray-geoip`、`v2ray-geosite`、以及从 `teddysun/v2ray-plugin` GitHub Release 预下载的 `v2ray-plugin`（`/usr/bin/v2ray-plugin`）
 - **Nikki + Mihomo + Zashboard**：`nikki`、`luci-app-nikki`、从 `MetaCubeX/mihomo` GitHub Release 预下载的 `mihomo`（`/usr/libexec/mihomo` + `/usr/bin/mihomo`），以及预载至 `/etc/nikki/run/ui/` 的 Zashboard
 - **Bandix + 地理位置数据库**：`bandix`（GitHub Release 预编译 Rust 二进制）、`luci-app-bandix`，以及预载至 `/usr/share/bandix-geoip/` 的 `GeoLite2-City.mmdb` 与 `GeoLite2-ASN.mmdb`
-- **网络、服务与统计**：`luci-app-nlbwmon`、`luci-app-ttyd`、`luci-app-upnp`、`luci-app-sqm`、`luci-app-statistics`（已移除 `adblock`、`aria2`、`ddns`、`hd-idle`、`minidlna`、`samba4`、`watchcat`、`commands`、`diskman`、`luci-app-smartdns` 等冗余插件）
+- **网络、服务与统计**：`luci-app-nlbwmon`、`luci-app-ttyd`、`luci-app-upnp`、`luci-app-statistics`（已移除 `adblock`、`aria2`、`ddns`、`hd-idle`、`minidlna`、`samba4`、`watchcat`、`commands`、`diskman`、`sqm`、`luci-app-smartdns` 等冗余插件）
 
 ## 使用方法
 

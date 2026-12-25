@@ -131,7 +131,6 @@ REQUIRED_KEYS=(
   "CONFIG_PACKAGE_luci-app-bandix"
   "CONFIG_PACKAGE_luci-app-nlbwmon"
   "CONFIG_PACKAGE_luci-app-ttyd"
-  "CONFIG_PACKAGE_luci-app-sqm"
   "CONFIG_PACKAGE_luci-app-statistics"
   "CONFIG_PACKAGE_luci-app-upnp"
 )
@@ -151,6 +150,7 @@ FORBIDDEN_KEYS=(
   "CONFIG_PACKAGE_luci-app-passwall_Iptables_Transparent_Proxy"
   "CONFIG_PACKAGE_kmod-ipt-tproxy"
   "CONFIG_PACKAGE_luci-app-smartdns"
+  "CONFIG_PACKAGE_luci-app-sqm"
   "CONFIG_PACKAGE_luci-app-adblock"
   "CONFIG_PACKAGE_luci-app-aria2"
   "CONFIG_PACKAGE_luci-app-commands"
