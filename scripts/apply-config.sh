@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Usage: apply-config.sh <workspace_dir> <device_mk>
-# Example: ./scripts/apply-config.sh /path/to/rk3328 nanopi_r2s.mk
+# Usage: apply-config.sh <workspace_dir> <device_mk> [include_emmc_tools]
+# Example: ./scripts/apply-config.sh /path/to/rk3328 nanopi_r2s.mk false
 
-WORKSPACE="${1:?Usage: $0 <workspace_dir> <device_mk>}"
-DEVICE_MK="${2:?Usage: $0 <workspace_dir> <device_mk>}"
+WORKSPACE="${1:?Usage: $0 <workspace_dir> <device_mk> [include_emmc_tools]}"
+DEVICE_MK="${2:?Usage: $0 <workspace_dir> <device_mk> [include_emmc_tools]}"
+INCLUDE_EMMC_TOOLS="${3:-true}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -35,6 +36,18 @@ if [[ -z "${CONFIG_NAME}" ]]; then
   if [[ -f "${BASE_MK}" ]]; then
     CONFIG_NAME="$(read_config_var "${BASE_MK}")"
   fi
+fi
+
+if [[ "${INCLUDE_EMMC_TOOLS}" == "false" ]]; then
+  echo "[config] Disabling device/common/emmc-tools for ${DEVICE_MK}..."
+  for mk in "${MK_FILE}" "$(dirname "${MK_FILE}")/base.mk"; do
+    if [[ -f "${mk}" ]] && grep -q "device/common/emmc-tools" "${mk}"; then
+      sed -i '/device\/common\/emmc-tools/d' "${mk}"
+      echo "  - Removed emmc-tools from $(basename "${mk}")"
+    fi
+  done
+else
+  echo "[config] Keeping device/common/emmc-tools for ${DEVICE_MK}."
 fi
 
 append_config_dir() {
@@ -106,11 +119,17 @@ REQUIRED_KEYS=(
   "CONFIG_PACKAGE_luci-app-passwall_INCLUDE_SmartDNS"
   "CONFIG_PACKAGE_luci-app-passwall_INCLUDE_V2ray_Plugin"
   "CONFIG_PACKAGE_v2ray-plugin"
+  "CONFIG_PACKAGE_luci-app-passwall_INCLUDE_Hysteria"
+  "CONFIG_PACKAGE_hysteria"
   "CONFIG_PACKAGE_mihomo-meta"
   "CONFIG_PACKAGE_nikki"
   "CONFIG_PACKAGE_luci-app-nikki"
   "CONFIG_PACKAGE_bandix"
   "CONFIG_PACKAGE_luci-app-bandix"
+  "CONFIG_PACKAGE_luci-app-nlbwmon"
+  "CONFIG_PACKAGE_luci-app-ttyd"
+  "CONFIG_PACKAGE_luci-app-sqm"
+  "CONFIG_PACKAGE_luci-app-statistics"
   "CONFIG_PACKAGE_luci-app-upnp"
 )
 
@@ -125,9 +144,24 @@ for key in "${REQUIRED_KEYS[@]}"; do
   fi
 done
 
-for forbidden in "CONFIG_PACKAGE_luci-app-passwall_Iptables_Transparent_Proxy" "CONFIG_PACKAGE_kmod-ipt-tproxy"; do
+FORBIDDEN_KEYS=(
+  "CONFIG_PACKAGE_luci-app-passwall_Iptables_Transparent_Proxy"
+  "CONFIG_PACKAGE_kmod-ipt-tproxy"
+  "CONFIG_PACKAGE_luci-app-smartdns"
+  "CONFIG_PACKAGE_luci-app-adblock"
+  "CONFIG_PACKAGE_luci-app-aria2"
+  "CONFIG_PACKAGE_luci-app-commands"
+  "CONFIG_PACKAGE_luci-app-ddns"
+  "CONFIG_PACKAGE_luci-app-hd-idle"
+  "CONFIG_PACKAGE_luci-app-minidlna"
+  "CONFIG_PACKAGE_luci-app-samba4"
+  "CONFIG_PACKAGE_luci-app-watchcat"
+  "CONFIG_PACKAGE_luci-app-diskman"
+)
+
+for forbidden in "${FORBIDDEN_KEYS[@]}"; do
   if grep -qE "^${forbidden}=y$" .config; then
-    echo "  [FAIL] Legacy iptables option unexpectedly enabled: ${forbidden}=y" >&2
+    echo "  [FAIL] Unwanted option unexpectedly enabled: ${forbidden}=y" >&2
     FAILED=1
   else
     echo "  [OK] ${forbidden} disabled"

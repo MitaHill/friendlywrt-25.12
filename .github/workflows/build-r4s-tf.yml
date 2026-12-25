@@ -24,6 +24,7 @@ jobs:
       SOC: rk3399
       DEVICE_MK: nanopi_r4s.mk
       IMAGE_TARGET: sd-img
+      INCLUDE_EMMC_TOOLS: "false"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -84,7 +85,7 @@ jobs:
 
       - name: Apply and verify kmod & plugin config
         run: |
-          ./scripts/apply-config.sh "${GITHUB_WORKSPACE}/src/${SOC}" "${DEVICE_MK}"
+          ./scripts/apply-config.sh "${GITHUB_WORKSPACE}/src/${SOC}" "${DEVICE_MK}" "${INCLUDE_EMMC_TOOLS}"
 
       - name: Build R4S TF image
         run: |
