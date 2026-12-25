@@ -33,6 +33,9 @@ fi
 echo "[build] Building firmware for ${DEVICE_MK}..."
 ./build.sh "${DEVICE_MK}"
 
+echo "[build] Checking FriendlyElec nft_fullcone.ko output..."
+find "${WORKSPACE}/scripts/sd-fuse/out" -name 'nft_fullcone.ko' -ls || true
+
 echo "[build] Packing image target: ${IMAGE_TARGET}..."
 ./build.sh "${IMAGE_TARGET}"
 

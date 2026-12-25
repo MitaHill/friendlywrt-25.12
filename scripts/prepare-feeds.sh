@@ -47,20 +47,9 @@ ensure_feed "nikki" "https://github.com/nikkinikki-org/OpenWrt-nikki.git;main"
 ensure_feed "bandix" "https://github.com/timsaya/openwrt-bandix.git;main"
 ensure_feed "bandix_luci" "https://github.com/timsaya/luci-app-bandix.git;main"
 
-# 4. nft-fullcone kernel module (device/common/nft-fullcone only ships etc/ configs)
-FULLCONE_DIR="${FW_DIR}/package/kernel/nft-fullcone"
-if [[ -d "${FULLCONE_DIR}/.git" ]]; then
-  if [[ "${SKIP_UPDATE}" != "true" ]]; then
-    echo "[pkg] Updating nft-fullcone..."
-    git -C "${FULLCONE_DIR}" pull --ff-only
-  else
-    echo "[pkg] Skipping nft-fullcone update"
-  fi
-else
-  echo "[pkg] Cloning nft-fullcone into ${FULLCONE_DIR}..."
-  rm -rf "${FULLCONE_DIR}"
-  git clone --depth 1 https://github.com/fullcone-nat-nftables/nft-fullcone.git "${FULLCONE_DIR}"
-fi
+# Note: nft_fullcone.ko is already built and installed into /lib/modules/${KERNEL_VER}
+# by FriendlyElec's build-kernel.sh from https://github.com/friendlyarm/nft-fullcone.
+# Do NOT clone stale fullcone-nat-nftables/nft-fullcone into friendlywrt/package/kernel/.
 
 cd "${FW_DIR}"
 

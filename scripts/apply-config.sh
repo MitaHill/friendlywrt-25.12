@@ -97,7 +97,6 @@ REQUIRED_KEYS=(
   "CONFIG_PACKAGE_kmod-netlink-diag"
   "CONFIG_PACKAGE_kmod-tun"
   "CONFIG_PACKAGE_kmod-dummy"
-  "CONFIG_PACKAGE_kmod-nft-fullcone"
   "CONFIG_PACKAGE_firewall4"
   "CONFIG_PACKAGE_dnsmasq-full"
   "CONFIG_PACKAGE_luci-app-passwall"
